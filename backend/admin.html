@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpticLink — админка заявок</title>
+<style>
+  :root{--graphite:#0C0E12;--paper:#FAFAF8;--ink:#17191E;--soft:#6B6E76;--line:#E6E6E1;--copper:#C9743A;--mono:ui-monospace,'SF Mono',Menlo,monospace;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;background:var(--paper);color:var(--ink);padding:28px;}
+  h1{font-size:24px;letter-spacing:-0.03em;margin-bottom:4px;}
+  .sub{color:var(--soft);font-size:14px;margin-bottom:24px;}
+  .bar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center;}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 18px;}
+  .stat b{font-size:22px;font-family:var(--mono);}
+  .stat span{display:block;font-size:11px;color:var(--soft);}
+  .btn{background:var(--graphite);color:#fff;border:none;border-radius:100px;padding:10px 18px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block;}
+  .btn:hover{background:var(--copper);}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+  th,td{text-align:left;padding:12px 14px;font-size:13px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{background:#F2F2EE;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--soft);}
+  tr:last-child td{border-bottom:none;}
+  .phone{font-family:var(--mono);white-space:nowrap;}
+  select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;}
+  .s-new{color:var(--copper);font-weight:600;}
+  .del{color:#c0392b;cursor:pointer;background:none;border:none;font-size:12px;}
+  .empty{text-align:center;padding:50px;color:var(--soft);}
+  @media(max-width:700px){.hide-m{display:none;}}
+</style>
+</head>
+<body>
+  <h1>Заявки OpticLink</h1>
+  <div class="sub">Панель управления обращениями с сайта</div>
+  <div class="bar">
+    <div class="stat"><b id="cTotal">0</b><span>всего</span></div>
+    <div class="stat"><b id="cNew">0</b><span>новых</span></div>
+    <a class="btn" href="/api/admin/export">Экспорт в CSV</a>
+    <button class="btn" onclick="load()">Обновить</button>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>Имя / Компания</th><th>Контакты</th><th>Кабель</th><th class="hide-m">Комментарий</th><th>Статус</th><th class="hide-m">Дата</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+<script>
+async function api(url, opts){ const r = await fetch(url, opts); return r.json(); }
+async function load(){
+  const d = await api('/api/admin/leads');
+  const rows = d.leads || [];
+  document.getElementById('cTotal').textContent = rows.length;
+  document.getElementById('cNew').textContent = rows.filter(r=>r.status==='new').length;
+  const tb = document.getElementById('rows');
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="8"><div class="empty">Пока нет заявок</div></td></tr>'; return; }
+  const st = {new:'Новая',in_progress:'В работе',done:'Готово',archived:'Архив'};
+  tb.innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.id}</td>
+      <td><b>${esc(r.name)}</b><br><span style="color:#6B6E76">${esc(r.company||'')}</span></td>
+      <td class="phone">${esc(r.phone)}<br><span style="color:#6B6E76">${esc(r.email||'')}</span></td>
+      <td>${esc(r.cable||'—')}</td>
+      <td class="hide-m">${esc(r.message||'')}</td>
+      <td>
+        <select onchange="setStatus(${r.id},this.value)" class="s-${r.status}">
+          ${Object.entries(st).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''}>${v}</option>`).join('')}
+        </select>
+      </td>
+      <td class="hide-m" style="color:#6B6E76;white-space:nowrap">${esc(r.created_at)}</td>
+      <td><button class="del" onclick="del(${r.id})">удалить</button></td>
+    </tr>`).join('');
+}
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+async function setStatus(id,status){ await api('/api/admin/leads/'+id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})}); load(); }
+async function del(id){ if(confirm('Удалить заявку #'+id+'?')){ await api('/api/admin/leads/'+id,{method:'DELETE'}); load(); } }
+load();
+</script>
+</body>
+</html>

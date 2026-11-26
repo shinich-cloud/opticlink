@@ -1,0 +1,19 @@
+{
+  "name": "opticlink-backend",
+  "version": "2.0.0",
+  "description": "Backend для сайта OpticLink — заявки, админка, поиск/API. База: PostgreSQL",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "init-db": "node init-db.js"
+  },
+  "dependencies": {
+    "compression": "^1.7.4",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "nodemailer": "^6.9.15",
+    "pg": "^8.13.0"
+  }
+}
